@@ -134,12 +134,12 @@ svg.ico { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColo
 /* ---- arcade mode (private rooms only): one whack-a-mole board per player, 4 boards on one screen ---- */
 .arc { position: fixed; inset: 0; z-index: 20; overflow: hidden; color: #fff; touch-action: manipulation; -webkit-user-select: none; user-select: none;
   background: linear-gradient(160deg, #2B1055, #0F1B4D); }
-.arcttl { position: absolute; left: 16px; top: calc(env(safe-area-inset-top, 0px) + 18px); font: 400 20px/1 var(--font-display); color: #FFE680; }
-.arctimer { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 10px); min-width: 64px; text-align: center;
+.arcttl { pointer-events: none; position: absolute; left: 16px; top: calc(env(safe-area-inset-top, 0px) + 18px); font: 400 20px/1 var(--font-display); color: #FFE680; }
+.arctimer { pointer-events: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 10px); min-width: 64px; text-align: center;
   padding: 6px 14px; border-radius: 999px; background: rgba(0,0,0,.35); font: 400 22px/1.2 var(--font-display); color: #fff; }
 .arctimer:empty { display: none; }
 .arctimer.low { color: #FF8A8A; }
-.arcx { position: absolute; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); }
+.arcx { position: absolute; z-index: 10; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); }
 .arcgrid { position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px;
   padding: calc(env(safe-area-inset-top, 0px) + 56px) 8px calc(env(safe-area-inset-bottom, 0px) + 8px); }
 .arccell { min-width: 0; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; border-radius: 16px;
@@ -1287,12 +1287,12 @@ svg[hidden] { display: none !important; }
     if (!RM || arcadeClose) return;
     const r = RM, nr = r.nr, cap = r.cap === 2 ? 2 : 4, DUR = 30000, EMO = { m: '🐹', g: '⭐', b: '💣' };
     const ov = document.createElement('div'); ov.className = 'arc'; ov.dataset.cap = String(cap);
-    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code;
+    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v2';
     const timeEl = document.createElement('div'); timeEl.className = 'arctimer';
     const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'sndbtn glass arcx'; xb.textContent = '✕'; xb.setAttribute('aria-label', 'ออกจากเกม');
     const grid = document.createElement('div'); grid.className = 'arcgrid';
     const mid = document.createElement('div'); mid.className = 'arcmid';
-    [ttl, timeEl, xb, grid, mid].forEach((e) => ov.appendChild(e));
+    [ttl, timeEl, grid, mid, xb].forEach((e) => ov.appendChild(e));   // the close button goes last so nothing can sit on top of it
     document.body.appendChild(ov);
     try { audioInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume(); } catch (e) { /* no sound */ }
     const snd = (k) => { try { tapSound(k); } catch (e) { /* ignore */ } };
@@ -1453,8 +1453,10 @@ svg[hidden] { display: none !important; }
       renderAll();
     }
     const tm = setInterval(tick, 80);
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc);
     function close() {
-      clearInterval(tm); try { off(); } catch (e) { /* ignore */ }
+      clearInterval(tm); document.removeEventListener('keydown', esc); try { off(); } catch (e) { /* ignore */ }
       if ((phase === 'play' || phase === 'count') && RM && RM.nr === nr) { my.fill('-'); push(performance.now(), true); }
       ov.remove(); arcadeClose = null; arcadeRefresh = null;
     }
