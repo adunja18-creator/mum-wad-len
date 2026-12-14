@@ -427,6 +427,7 @@ svg[hidden] { display: none !important; }
         Object.keys(patch || {}).forEach((k) => { if (patch[k] === null || patch[k] === undefined) delete next[k]; else next[k] = patch[k]; });
         me.presence = next; me.updatedAt = Date.now();
         sendRaw({ t: 'pres', ch: name, patch: patch || {} });
+        if (Object.keys(patch || {}).some((k) => k !== 'x' && k !== 'y' && k !== 't')) setTimeout(firePeers, 0);   // my own change counts as a change too (not every pen move)
         return Promise.resolve();
       },
       emit(topic, data) {
@@ -545,7 +546,7 @@ svg[hidden] { display: none !important; }
   let arcadeClose = null, arcadeRefresh = null;   // the arcade screen (room mode) while it is open
   let RM = null, busy = false, toastT = 0, mergeCool = 0;   // RM = the private room I am in right now (null = shared lobby)
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const chan = () => (RM ? RM.nr : room);
+  const chan = () => (RM ? RM.nr : null);   // outside a room you draw alone: only the people in your room share a canvas
 
   let dpr = 1, scale = 1, ox = 0, Hw = 800, VX0 = 0, VX1 = W;
   let db = null, room = null, uid = null, washQ = Promise.resolve();
@@ -1287,7 +1288,7 @@ svg[hidden] { display: none !important; }
     if (!RM || arcadeClose) return;
     const r = RM, nr = r.nr, cap = r.cap === 2 ? 2 : 4, DUR = 30000, EMO = { m: '🐹', g: '⭐', b: '💣' };
     const ov = document.createElement('div'); ov.className = 'arc'; ov.dataset.cap = String(cap);
-    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v2';
+    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v3';
     const timeEl = document.createElement('div'); timeEl.className = 'arctimer';
     const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'sndbtn glass arcx'; xb.textContent = '✕'; xb.setAttribute('aria-label', 'ออกจากเกม');
     const grid = document.createElement('div'); grid.className = 'arcgrid';
@@ -1953,8 +1954,7 @@ svg[hidden] { display: none !important; }
   function updatePeers() {
     if (RM) { $('peersTxt').textContent = 'ห้อง ' + RM.code + ' · ' + (RM.count || 1) + '/' + RM.cap + (RM.lk ? ' 🔒' : ''); return; }
     if (!room) return;
-    const n = room.peers().filter((p) => p.kind === 'viewer' && p.presence && p.presence.pl === place && !p.presence.ir).length;
-    $('peersTxt').textContent = n > 1 ? n + ' คนที่นี่' : 'คนเดียว';
+    $('peersTxt').textContent = 'คนเดียว';
   }
   function applyPlaceUI() {
     const d = PL[place];
@@ -2057,7 +2057,7 @@ svg[hidden] { display: none !important; }
     if (s.p.length < 1200) s.p.push.apply(s.p, p);
   }
   function initRoom() {
-    room.on('seg', (m) => onSeg(m, 'lobby'), () => {});
+    // (no shared lobby canvas here: strangers who open the link must not draw on each other's beach)
     room.onPeers(() => { updatePeers(); lobbyScan(); }, () => {});
     try { room.presence({ pl: place }).catch(() => {}); } catch (e) { /* ignore */ }
     updatePeers(); renderRoomUI();
