@@ -179,6 +179,16 @@ svg.ico { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColo
 .arcrow b { font: 400 20px/1 var(--font-display); color: #FFE680; }
 .sndbtn { min-height: 48px; min-width: 48px; padding: 0 12px; border-radius: 999px; font-size: 18px; }
 .sndbtn[aria-pressed="false"] { opacity: .55; }
+.rightgrp { display: flex; align-items: center; gap: 8px; }
+.friends { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; }
+.friends[hidden] { display: none; }
+.frbtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: transparent; }
+.frbtn.me { border-color: var(--accent); }
+.frbd { position: absolute; right: -3px; bottom: -3px; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 13px; line-height: 20px; text-align: center; pointer-events: none; }
+.frbd:empty { display: none; }
+.zoomcol { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 16px; }
+.zoomcol button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; font-size: 22px; line-height: 1; touch-action: manipulation; }
+.zoomcol button:active { background: color-mix(in srgb, var(--fg) 14%, transparent); }
 .sndcol { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .sndcol .vol { position: absolute; top: calc(100% + 8px); right: 0; z-index: 4; }
 .toolcol { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -247,7 +257,8 @@ svg[hidden] { display: none !important; }
   .hint h1 { font-size: 34px; }
   .place { padding: 0 12px; }
   .place svg.ico, .tool .lbl { display: none; }
-  .tool { padding: 0 14px; }
+  .tool { padding: 0 12px; }
+  .frbtn { width: 40px; height: 40px; }
   .wave { flex: 1; justify-content: center; padding: 0 16px; }
   .hud.bottom { gap: 10px; flex-wrap: wrap; }
   .toolcol { flex: 1 1 100%; }
@@ -316,11 +327,19 @@ svg[hidden] { display: none !important; }
       <p class="rmmsg" id="rmMsg" role="status" aria-live="polite"></p>
     </div>
   </div>
+  <div class="rightgrp">
+  <div class="friends glass" id="friends" role="group" aria-label="เพื่อนในห้อง" hidden></div>
   <div class="sndcol">
     <button class="sndbtn glass" id="snd" type="button" aria-pressed="true" aria-expanded="false" aria-label="ปรับเสียง">🔊</button>
     <div class="vol glass" id="volbox" hidden><input class="volr" id="vol" type="range" min="0" max="100" step="1" aria-label="ระดับเสียง"></div>
   </div>
+  </div>
 </header>
+<div class="zoomcol glass" role="group" aria-label="ซูม">
+  <button id="zin" type="button" aria-label="ขยาย">＋</button>
+  <button id="zout" type="button" aria-label="ย่อ">－</button>
+  <button id="zhome" type="button" aria-label="กลับมาตรงกลาง">🏠</button>
+</div>
 
 <footer class="hud bottom">
  <div class="toolcol">
@@ -359,6 +378,14 @@ svg[hidden] { display: none !important; }
       <svg class="ico" id="icoBuild" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8h3v2h2V8h2v2h2V8h3v12z"/><path d="M10 20v-4h4v4"/></svg>
       <svg class="ico" id="icoPlant" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 21v-9"/><path d="M12 12c-4 0-5-3-5-5 3 0 5 1 5 5zM12 14c3 0 5-2 5-4-3 0-5 1-5 4z"/><circle cx="12" cy="5" r="2"/></svg>
       <span class="lbl" id="tbTxt">ก่อทราย</span>
+    </button>
+    <button class="tool" id="te" type="button" aria-pressed="false" aria-label="ยางลบ">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21h12"/><path d="M5.2 14.2 13.7 5.7a2 2 0 0 1 2.8 0l2.3 2.3a2 2 0 0 1 0 2.8L10.6 19H8l-2.8-2.8a2 2 0 0 1 0-2z"/><path d="M9.5 10l5 5"/></svg>
+      <span class="lbl">ยางลบ</span>
+    </button>
+    <button class="tool" id="th" type="button" aria-pressed="false" aria-label="เลื่อนดู">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><path d="M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>
+      <span class="lbl">เลื่อน</span>
     </button>
   </div>
   <button class="seabtn glass" id="gu" type="button">🌊 <span class="lbl">โหมด</span>ใต้ทะเล</button>
@@ -548,7 +575,7 @@ svg[hidden] { display: none !important; }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const chan = () => (RM ? RM.nr : null);   // outside a room you draw alone: only the people in your room share a canvas
 
-  let dpr = 1, scale = 1, ox = 0, Hw = 800, VX0 = 0, VX1 = W;
+  let dpr = 1, scale = 1, ox = 0, Hw = 800, VX0 = 0, VX1 = W, cssW = 0, cssH = 0;
   let db = null, room = null, uid = null, washQ = Promise.resolve();
   let tool = 'f', decorSel = '🐚';
   let cur = null, pending = [], flushT = null, pid = null, hover = null, lastPres = 0;
@@ -575,7 +602,34 @@ svg[hidden] { display: none !important; }
     };
   }
   const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-  function setWorld(c) { c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * scale * ox, 0); }
+  // ---- the camera: the drawing area is much bigger than one screen; you pan and zoom around it ----
+  const WB = { x0: -1500, x1: 2100, y0: -1200, y1: 2400 };   // the whole drawing area (world units)
+  const cam = { dx: 0, dy: 0, z: 1 };   // dx, dy: how far the middle of the screen is from "home"; z: zoom
+  let camAnim = null;
+  const camCx = () => 300 + cam.dx, camCy = () => Hw / 2 + cam.dy;
+  function setBase(c) { c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * scale * ox, 0); }   // the old fixed view: sea, wind, rain stay on the screen
+  function setWorld(c) {   // world -> screen, following the camera
+    const k = dpr * scale * cam.z;
+    c.setTransform(k, 0, 0, k, dpr * cssW / 2 - camCx() * k, dpr * cssH / 2 - camCy() * k);
+  }
+  function limitZoom() {
+    if (!cssW) return;
+    const minZ = Math.max(0.4, cssW / (scale * (WB.x1 - WB.x0)), cssH / (scale * (WB.y1 - WB.y0)));
+    cam.z = Math.min(3, Math.max(minZ, cam.z));
+  }
+  function clampCam() {   // never look past the edge of the drawing area
+    if (!cssW) return;
+    limitZoom();
+    const hw = cssW / (2 * scale * cam.z), hh = cssH / (2 * scale * cam.z);
+    let cx = camCx(), cy = camCy();
+    cx = WB.x1 - WB.x0 <= 2 * hw ? (WB.x0 + WB.x1) / 2 : Math.min(WB.x1 - hw, Math.max(WB.x0 + hw, cx));
+    cy = WB.y1 - WB.y0 <= 2 * hh ? (WB.y0 + WB.y1) / 2 : Math.min(WB.y1 - hh, Math.max(WB.y0 + hh, cy));
+    cam.dx = cx - 300; cam.dy = cy - Hw / 2;
+  }
+  function viewRect(pad) {
+    const hw = cssW / (2 * scale * cam.z) + pad, hh = cssH / (2 * scale * cam.z) + pad;
+    return [camCx() - hw, camCy() - hh, camCx() + hw, camCy() + hh];
+  }
 
   // ---- ground textures --------------------------------------------------------
   function grainLayer(c, w, h, r, base, dark, light, bigAlpha, step) {
@@ -642,6 +696,7 @@ svg[hidden] { display: none !important; }
     ox = wv / 2 - W / 2;
     VX0 = -ox; VX1 = wv - ox;
     Hw = h / scale;
+    cssW = w; cssH = h; clampCam();
     buildTex();
     cacheDirty = true;
   }
@@ -746,12 +801,22 @@ svg[hidden] { display: none !important; }
     c.globalAlpha = ga;
   }
   function visible(s) { return s.ts > S[place].washedAt; }
+  function bbox(s) {   // where a stroke lives, so far-away strokes are not redrawn while you look elsewhere
+    if (s.bb && s.bn === s.p.length) return s.bb;
+    const p = s.p; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < p.length; i += 2) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; }
+    s.bn = p.length; return (s.bb = [x0, y0, x1, y1]);
+  }
   function rebuildCache() {
     cctx.setTransform(1, 0, 0, 1, 0, 0);
     cctx.clearRect(0, 0, cache.width, cache.height);
     setWorld(cctx);
-    const list = [];
-    S[place].strokes.forEach((s) => { if (!s.live && visible(s)) list.push(s); });
+    const v = viewRect(60), list = [];
+    S[place].strokes.forEach((s) => {
+      if (s.live || !visible(s) || !s.p.length) return;
+      const b = bbox(s);
+      if (b[2] >= v[0] && b[0] <= v[2] && b[3] >= v[1] && b[1] <= v[3]) list.push(s);
+    });
     drawStrokes(cctx, list);
     cacheDirty = false;
   }
@@ -1288,7 +1353,7 @@ svg[hidden] { display: none !important; }
     if (!RM || arcadeClose) return;
     const r = RM, nr = r.nr, cap = r.cap === 2 ? 2 : 4, DUR = 30000, EMO = { m: '🐹', g: '⭐', b: '💣' };
     const ov = document.createElement('div'); ov.className = 'arc'; ov.dataset.cap = String(cap);
-    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v3';
+    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v5';
     const timeEl = document.createElement('div'); timeEl.className = 'arctimer';
     const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'sndbtn glass arcx'; xb.textContent = '✕'; xb.setAttribute('aria-label', 'ออกจากเกม');
     const grid = document.createElement('div'); grid.className = 'arcgrid';
@@ -1667,6 +1732,13 @@ svg[hidden] { display: none !important; }
   }
   function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 
+  function drawBounds() {   // a faint dashed line where the drawing area ends
+    if (!cssW) return;
+    const v = viewRect(0), m = 8;
+    if (v[0] > WB.x0 + m + 20 && v[2] < WB.x1 - m - 20 && v[1] > WB.y0 + m + 20 && v[3] < WB.y1 - m - 20) return;
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = hintCol(); ctx.lineWidth = 3 / cam.z; ctx.setLineDash([14 / cam.z, 10 / cam.z]);
+    ctx.strokeRect(WB.x0 + m, WB.y0 + m, WB.x1 - WB.x0 - 2 * m, WB.y1 - WB.y0 - 2 * m); ctx.restore();
+  }
   function draw(now, ext, flash, gust) {
     const st = S[place];
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
@@ -1678,7 +1750,7 @@ svg[hidden] { display: none !important; }
     ctx.save();
     if (gust) {   // marks left of the ragged gust front are already blown away
       const tt = now / 1000;
-      setWorld(ctx);
+      setBase(ctx);
       ctx.beginPath(); ctx.moveTo(gust.fx, -10);
       for (let y = 0; y <= Hw + 12; y += 12) ctx.lineTo(gust.fx + Math.sin(y * 0.05 + tt * 3) * 14 + Math.sin(y * 0.13) * 6, y);
       ctx.lineTo(VX1 + 400, Hw + 12); ctx.lineTo(VX1 + 400, -10); ctx.closePath(); ctx.clip();
@@ -1694,8 +1766,12 @@ svg[hidden] { display: none !important; }
     setWorld(ctx);
 
     if (mode > 1) drawZones();
-    if (hover && !wave && !P.size) {
-      if (tool === 'd') {   // a faint preview of the decoration under the mouse
+    drawBounds();
+    if (hover && !wave && !P.size && tool !== 'h') {
+      if (tool === 'e') {   // the eraser: a ring the size of what it will rub out
+        ctx.beginPath(); ctx.arc(hover[0], hover[1], ER(), 0, 6.2832);
+        ctx.strokeStyle = hintCol(); ctx.globalAlpha = 0.8; ctx.lineWidth = 1.6 / cam.z; ctx.setLineDash([5 / cam.z, 4 / cam.z]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      } else if (tool === 'd') {   // a faint preview of the decoration under the mouse
         ctx.globalAlpha = 0.5;
         if (decorSel === null) { ctx.beginPath(); ctx.arc(hover[0], hover[1], 24, 0, 6.2832); ctx.strokeStyle = hintCol(); ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]); }
         else { ctx.font = '44px ' + EMF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(decorSel, hover[0], hover[1]); }
@@ -1723,6 +1799,7 @@ svg[hidden] { display: none !important; }
     }
     drawDecor(now);
     drawSparks(now);
+    setBase(ctx);   // from here on: effects that belong to the screen, not to the drawing area
     if (gust) drawDust(gust, now / 1000);
     drawBlown(now, gust);
     drawSea(ext, now / 1000);
@@ -1757,14 +1834,24 @@ svg[hidden] { display: none !important; }
   }
 
   // ---- calling the water / the wind -------------------------------------------
-  function doWash(now) {
-    const st = S[place];
-    wave.washed = true;
-    st.washedAt = Math.max(Date.now(), st.maxTs) + 1;
-    if (!RM) { lsSet('washedAt:' + place, String(st.washedAt)); saveWash(); }
+  function washState(st, T) {   // everything drawn up to T is gone (strokes still being drawn right now carry on)
+    st.washedAt = T;
     st.strokes.forEach((s, id) => { if (!s.live && s.ts <= st.washedAt) st.strokes.delete(id); });
     st.builds = [];   // the water / wind takes the castles too
     cacheDirty = true;
+  }
+  function onWash(m) {   // somebody in the room called the water / wind / rain
+    const d = m.data, T = d ? Number(d.T) : 0;
+    if (m.isMe || !RM || !d || !S[d.pl] || !(T > Date.now() - 60000 && T < Date.now() + 60000)) return;
+    if (d.pl === place && !wave) startWave(T);
+    else if (d.pl === place && wave && !wave.washed) wave.T = Math.max(wave.T || 0, T);
+    else washState(S[d.pl], Math.max(S[d.pl].washedAt, T));   // another place: nothing to watch, just clear it
+  }
+  function doWash(now) {
+    const st = S[place];
+    wave.washed = true;
+    if (RM && wave.T) washState(st, Math.max(st.washedAt, wave.T));
+    else { washState(st, Math.max(Date.now(), st.maxTs) + 1); if (!RM) { lsSet('washedAt:' + place, String(st.washedAt)); saveWash(); } }
     if (place === 'beach' || place === 'meadow') { st.wetPeak = now; } else st.windAt = now;   // water and rain leave the ground damp; wind leaves it dry   // water leaves the sand damp and some treasures behind; wind leaves the soil dry
   }
   function endWave() {
@@ -1772,6 +1859,7 @@ svg[hidden] { display: none !important; }
   }
   function frame(now) {
     requestAnimationFrame(frame);
+    stepCam(now);
     if (AU.last && performance.now() - AU.last > 90) { sandQuiet(); AU.last = 0; }   // finger paused: the scratching stops
     Object.keys(S).forEach((k) => {
       S[k].strokes.forEach((s) => {
@@ -1856,8 +1944,7 @@ svg[hidden] { display: none !important; }
   // ---- local players: 1 = whole screen, 2 = two halves, 4 = four corners; one finger per zone ---
   const ZC = ['#E5484D', '#2F7DE1', '#F2A900', '#2FA84F'];
   function zoneRect(z) {
-    const mx = (VX0 + VX1) / 2, my = Hw / 2, tall = Hw > VX1 - VX0;
-    return [VX0, 0, VX1, Hw];
+    return [WB.x0, WB.y0, WB.x1, WB.y1];
   }
   function zoneOf(x, y) {
     for (let z = 0; z < mode; z++) {   // one shared canvas: each new finger takes the first free player slot
@@ -1876,28 +1963,39 @@ svg[hidden] { display: none !important; }
     document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === n)));
   }
   document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', () => setMode(Number(b.dataset.n))));
+  const relXY = (cx, cy) => { const r = cv.getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
+  function s2w(cx, cy) {   // a point on the screen -> a point in the drawing area
+    const rel = relXY(cx, cy), k = scale * cam.z;
+    return [camCx() + (rel[0] - cssW / 2) / k, camCy() + (rel[1] - cssH / 2) / k];
+  }
   function toWorld(ev) {
-    const r = cv.getBoundingClientRect();
-    const x = Math.min(VX1, Math.max(VX0, (ev.clientX - r.left) / scale - ox));
-    const y = Math.min(Hw, Math.max(0, (ev.clientY - r.top) / scale));
+    const w = s2w(ev.clientX, ev.clientY);
+    const x = Math.min(WB.x1, Math.max(WB.x0, w[0])), y = Math.min(WB.y1, Math.max(WB.y0, w[1]));
     return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
   }
+  const ER = () => 22 / (scale * cam.z);   // the eraser is about as wide as a fingertip on screen, whatever the zoom
 
   cv.addEventListener('pointerdown', (e) => {
+    GP.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' });
+    if (gestureDown(e)) { e.preventDefault(); return; }
     if (e.button > 0 || wave || P.has(e.pointerId)) return;
     const raw = toWorld(e), z = zoneOf(raw[0], raw[1]);
     if (z < 0) return;
     const q = { z, cur: null, pending: [] }; P.set(e.pointerId, q);
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     audioInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume(); tapSound(tool === 'b' ? 'p' : tool);
-    if (tool === 'b') { q.build = true; q.last = raw; q.start = raw; q.moved = false; hideHint(); }
+    if (tool === 'e') { q.erase = true; q.last = raw; hideHint(); const pend = { del: [], add: [] }; eraseDisc(raw[0], raw[1], ER(), pend); commitErase(pend); }
+    else if (tool === 'b') { q.build = true; q.last = raw; q.start = raw; q.moved = false; hideHint(); }
     else withP(q, () => begin(raw[0], raw[1]));
     e.preventDefault();
   });
   cv.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') hover = toWorld(e);
+    const gp = GP.get(e.pointerId); if (gp) { gp.x = e.clientX; gp.y = e.clientY; }
+    if (gest) { gestureMove(); return; }
     const q = P.get(e.pointerId);
     if (!q) return;
+    if (q.erase) { eraseMove(q, e); return; }
     const nt = performance.now();
     if (q.lt) sandSound(Math.hypot(e.clientX - q.lx, e.clientY - q.ly) / Math.max(8, nt - q.lt), q.build ? 'p' : tool);
     q.lx = e.clientX; q.ly = e.clientY; q.lt = nt;
@@ -1923,10 +2021,234 @@ svg[hidden] { display: none !important; }
       sendPresence();
     });
   });
-  function release(e) { const q = P.get(e.pointerId); if (q) { if (q.build && !q.moved && e.type === 'pointerup') { addBlock(q.start[0], q.start[1]); tapSound('c'); } withP(q, end); P.delete(e.pointerId); if (!P.size) sandQuiet(); } }
+  function release(e) {
+    GP.delete(e.pointerId);
+    if (gest && (gest.type === 'pan' ? gest.id === e.pointerId : gest.ids.indexOf(e.pointerId) >= 0)) { gest = null; cv.style.cursor = cursorFor(tool); }
+    const q = P.get(e.pointerId); if (q) { if (q.build && !q.moved && e.type === 'pointerup') { addBlock(q.start[0], q.start[1]); tapSound('c'); } withP(q, end); P.delete(e.pointerId); if (!P.size) sandQuiet(); } }
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
   cv.addEventListener('pointerleave', () => { if (!P.size) hover = null; });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('wheel', (e) => {   // mouse wheel / trackpad pinch: zoom around the pointer
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // ---- moving around: drag with the hand tool, two fingers, right/middle mouse button, wheel to zoom ----
+  const GP = new Map();   // every pointer that is down: id -> { x, y, touch }
+  let gest = null;
+  function applyCam() { cacheDirty = true; pushView(); }
+  function setCenterFor(wx, wy, sx, sy) {   // make the world point (wx, wy) appear under the screen point (sx, sy)
+    const k = scale * cam.z;
+    cam.dx = wx - (sx - cssW / 2) / k - 300; cam.dy = wy - (sy - cssH / 2) / k - Hw / 2;
+  }
+  function zoomAt(cx, cy, f) {
+    camAnim = null;
+    const w = s2w(cx, cy), rel = relXY(cx, cy);
+    cam.z *= f; limitZoom(); setCenterFor(w[0], w[1], rel[0], rel[1]); clampCam(); applyCam();
+  }
+  function zoomMid(f) { const r = cv.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); }
+  function flyTo(x, y, z) {   // glide the camera so (x, y) is in the middle of the screen
+    camAnim = { t0: performance.now(), dur: reduced ? 1 : 450, from: { dx: cam.dx, dy: cam.dy, z: cam.z }, to: { dx: x - 300, dy: y - Hw / 2, z: z || cam.z } };
+  }
+  function stepCam(now) {
+    if (!camAnim) return;
+    const p = Math.min(1, (now - camAnim.t0) / camAnim.dur), e = ease(p), a = camAnim.from, b = camAnim.to;
+    cam.dx = a.dx + (b.dx - a.dx) * e; cam.dy = a.dy + (b.dy - a.dy) * e; cam.z = a.z + (b.z - a.z) * e;
+    clampCam(); applyCam();
+    if (p >= 1) camAnim = null;
+  }
+  const cursorFor = (t) => (t === 'h' ? 'grab' : t === 'e' ? 'cell' : '');
+  function dropDrawing() {   // a second finger landed: the first one was not drawing after all
+    P.forEach((q) => {
+      const s = q.cur; if (!s) return;
+      const st = S[s.pl]; st.strokes.delete(s.id); (st.dead || (st.dead = new Set())).add(s.id);
+      const ch = chan(); if (ch) { try { ch.emit('erase', { pl: s.pl, del: [s.id] }).catch(() => {}); } catch (e) { /* ignore */ } }
+      q.cur = null; q.pending = [];
+    });
+    P.clear(); sandQuiet(); cacheDirty = true;
+  }
+  function startPinch() {
+    const t = Array.from(GP.entries()).filter((kv) => kv[1].touch).slice(0, 2);
+    if (t.length < 2) return false;
+    dropDrawing(); camAnim = null;
+    const a = t[0][1], b = t[1][1], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    gest = { type: 'pinch', ids: [t[0][0], t[1][0]], d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: cam.z, w: s2w(mx, my) };
+    t.forEach((kv) => { try { cv.setPointerCapture(kv[0]); } catch (err) { /* ignore */ } });
+    return true;
+  }
+  function gestureDown(e) {
+    if (e.pointerType !== 'mouse' && startPinch()) return true;   // two fingers: move and zoom
+    if (gest) return true;
+    const pan = (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2)) || (tool === 'h' && e.button === 0);
+    if (!pan) return false;
+    camAnim = null;
+    gest = { type: 'pan', id: e.pointerId, lx: e.clientX, ly: e.clientY };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    cv.style.cursor = 'grabbing';
+    return true;
+  }
+  function gestureMove() {
+    if (gest.type === 'pan') {
+      const g = GP.get(gest.id); if (!g) return;
+      const k = scale * cam.z;
+      cam.dx -= (g.x - gest.lx) / k; cam.dy -= (g.y - gest.ly) / k; gest.lx = g.x; gest.ly = g.y;
+      clampCam(); applyCam(); return;
+    }
+    const a = GP.get(gest.ids[0]), b = GP.get(gest.ids[1]); if (!a || !b) return;
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, rel = relXY((a.x + b.x) / 2, (a.y + b.y) / 2);
+    cam.z = gest.z0 * d / gest.d0; limitZoom(); setCenterFor(gest.w[0], gest.w[1], rel[0], rel[1]); clampCam(); applyCam();
+  }
+  $('zin').addEventListener('click', () => zoomMid(1.3));
+  $('zout').addEventListener('click', () => zoomMid(1 / 1.3));
+  $('zhome').addEventListener('click', () => flyTo(300, Hw / 2, 1));
+
+  // ---- the eraser: rubs out the part of a line it touches; the rest of the line stays ----
+  function segDist2(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+    const qx = ax + t * dx - px, qy = ay + t * dy - py;
+    return qx * qx + qy * qy;
+  }
+  function dropStroke(st, s, pend) {
+    st.strokes.delete(s.id); (st.dead || (st.dead = new Set())).add(s.id);
+    const i = pend.add.findIndex((a) => a.id === s.id);
+    if (i >= 0) pend.add.splice(i, 1); else pend.del.push(s.id);
+  }
+  function eraseDisc(cx, cy, r, pend) {
+    const st = S[place], pad = r + 16, hits = [];
+    st.strokes.forEach((s) => {
+      if (s.live || !visible(s) || !s.p.length) return;
+      const b = bbox(s);
+      if (cx < b[0] - pad || cx > b[2] + pad || cy < b[1] - pad || cy > b[3] + pad) return;
+      hits.push(s);
+    });
+    hits.forEach((s) => {
+      const p = s.p, n = p.length / 2, rr = r + (s.t === 'k' ? 3 : 7), r2 = rr * rr, pieces = [];
+      let part = null, changed = false;
+      if (n === 1) { if ((p[0] - cx) * (p[0] - cx) + (p[1] - cy) * (p[1] - cy) < r2) changed = true; }
+      else {
+        for (let i = 0; i < n - 1; i++) {
+          const ax = p[i * 2], ay = p[i * 2 + 1], bx = p[i * 2 + 2], by = p[i * 2 + 3];
+          if (segDist2(cx, cy, ax, ay, bx, by) < r2) { changed = true; if (part && part.length >= 4) pieces.push(part); part = null; }
+          else { if (!part) part = [ax, ay]; part.push(bx, by); }
+        }
+        if (part && part.length >= 4) pieces.push(part);
+      }
+      if (!changed) return;
+      dropStroke(st, s, pend);
+      pieces.forEach((pp) => {
+        const ns = { id: newId(), t: s.t, pl: s.pl, p: pp, ts: s.ts, live: false, mine: true, seen: 0 };
+        st.strokes.set(ns.id, ns); pend.add.push(ns);
+      });
+    });
+    if (st.builds && st.builds.length) {   // castles, heaps and emojis stay on this screen only, so they are rubbed out here only
+      const before = st.builds.length;
+      st.builds = st.builds.filter((b) => {
+        if (b.p) { for (let i = 0; i < b.p.length; i += 2) if (Math.hypot(b.p[i] - cx, b.p[i + 1] - cy) < r + 12) return false; return true; }
+        return Math.hypot(b.x - cx, b.y - 6 - cy) >= r + 18;
+      });
+      if (st.builds.length !== before) cacheDirty = true;
+    }
+  }
+  function sendWhole(s) {
+    const ch = chan(); if (!ch) return;
+    for (let i = 0; i < s.p.length; i += 160) { try { ch.emit('seg', { id: s.id, t: s.t, ts: s.ts, pl: s.pl, p: s.p.slice(i, i + 160) }).catch(() => {}); } catch (e) { /* ignore */ } }
+  }
+  function commitErase(pend) {
+    if (!pend.del.length && !pend.add.length) return;
+    cacheDirty = true;
+    const ch = chan();
+    if (ch) {
+      for (let i = 0; i < pend.del.length; i += 40) { try { ch.emit('erase', { pl: place, del: pend.del.slice(i, i + 40) }).catch(() => {}); } catch (e) { /* ignore */ } }
+      pend.add.forEach(sendWhole);
+    }
+    if (db && !RM) {
+      try {
+        const col = db.collection(PL[place].col);
+        pend.del.forEach((id) => col.doc(id).delete().catch(() => {}));
+        pend.add.forEach((a) => col.doc(a.id).set({ t: a.t, p: a.p, ts: a.ts }).catch(() => {}));
+      } catch (e) { /* ignore */ }
+    }
+  }
+  function eraseMove(q, e) {
+    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [], r = ER(), pend = { del: [], add: [] };
+    (list.length ? list : [e]).forEach((ev) => {
+      const pt = toWorld(ev), dx = pt[0] - q.last[0], dy = pt[1] - q.last[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.6)));
+      for (let i = 1; i <= n; i++) eraseDisc(q.last[0] + dx * i / n, q.last[1] + dy * i / n, r, pend);
+      q.last = pt;
+    });
+    commitErase(pend);
+  }
+  function onErase(m) {   // a friend rubbed out some lines
+    const d = m.data;
+    if (m.isMe || !RM || !d || !Array.isArray(d.del)) return;
+    const k = d.pl === 'play' ? 'play' : d.pl === 'meadow' ? 'meadow' : 'beach', st = RM.st[k];
+    d.del.slice(0, 60).forEach((id) => {
+      if (typeof id !== 'string' || !/^[a-z0-9]{6,40}$/.test(id)) return;
+      (st.dead || (st.dead = new Set())).add(id);
+      if (st.strokes.delete(id) && k === place) cacheDirty = true;
+    });
+  }
+
+  // ---- finding friends: where each friend is looking, shown as a little profile picture at the top right ----
+  let lastView = 0, viewSent = '', viewT = 0;
+  function pushView(force) {   // tell the room where my screen is (not on every move: a couple of times a second)
+    const ch = chan(); if (!ch) return;
+    const vx = Math.round(camCx()), vy = Math.round(camCy()), key = vx + ',' + vy + ',' + place;
+    if (!force && key === viewSent) return;
+    const n = performance.now();
+    if (!force && n - lastView < 500) { if (!viewT) viewT = setTimeout(() => { viewT = 0; pushView(); }, 520); return; }
+    lastView = n; viewSent = key;
+    try { ch.presence({ vx, vy, pl: place }).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  const frEl = $('friends'), frBtns = new Map(), PLICON = { beach: '🏖️', play: '🛝', meadow: '🌿' }, ARROWS = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'];
+  function viewOf(p) { const z = p.presence || {}; return typeof z.vx === 'number' && typeof z.vy === 'number' ? { x: z.vx, y: z.vy, pl: z.pl } : null; }
+  function renderFriends() {
+    if (!RM) { frEl.hidden = true; frBtns.forEach((b) => b.remove()); frBtns.clear(); return; }
+    frEl.hidden = false;
+    const mem = membersOf(RM.nr).slice(0, RM.cap), seen = new Set(), hw = cssW / (2 * scale * cam.z), hh = cssH / (2 * scale * cam.z);
+    mem.forEach((p) => {
+      seen.add(p.peer);
+      const info = infoFor(p.by, p.peer), key = info.name + '|' + info.avatarUrl + '|' + (p.sameTab ? 1 : 0);
+      let b = frBtns.get(p.peer);
+      if (!b) {
+        b = document.createElement('button'); b.type = 'button'; b.className = 'frbtn'; b.dataset.peer = p.peer;
+        b.addEventListener('click', () => onFriend(b.dataset.peer));
+        frEl.appendChild(b); frBtns.set(p.peer, b);
+      }
+      if (b._k !== key) {
+        b._k = key; b.textContent = '';
+        b.appendChild(avEl(info, 34));
+        const bd = document.createElement('span'); bd.className = 'frbd'; b.appendChild(bd);
+        b.title = p.sameTab ? info.name + ' (เรา): กดเพื่อกลับมาตรงกลาง' : 'ไปหา' + info.name;
+        b.setAttribute('aria-label', b.title);
+      }
+      b.classList.toggle('me', !!p.sameTab);
+      const bd = b.lastChild; let t = '';
+      if (!p.sameTab) {
+        const v = viewOf(p);
+        if (v && v.pl && v.pl !== place && PLICON[v.pl]) t = PLICON[v.pl];
+        else if (v) {
+          const dx = v.x - camCx(), dy = v.y - camCy();
+          t = (Math.abs(dx) < hw * 0.85 && Math.abs(dy) < hh * 0.85) ? '•' : ARROWS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
+        }
+      }
+      if (bd.textContent !== t) bd.textContent = t;
+    });
+    frBtns.forEach((b, peer) => { if (!seen.has(peer)) { b.remove(); frBtns.delete(peer); } });
+  }
+  function onFriend(peer) {
+    if (!RM) return;
+    const p = RM.nr.peers().find((x) => x.peer === peer); if (!p) return;
+    if (p.sameTab) { flyTo(300, Hw / 2, 1); return; }
+    const v = viewOf(p);
+    if (!v) { toast('ยังไม่รู้ว่าเพื่อนอยู่ตรงไหน ลองรอสักครู่'); return; }
+    if (v.pl && v.pl !== place && PL[v.pl]) setPlace(v.pl);
+    flyTo(v.x, v.y);
+  }
+  setInterval(renderFriends, 700);
 
   // ---- controls ---------------------------------------------------------------
   function setTool(t) {
@@ -1934,14 +2256,27 @@ svg[hidden] { display: none !important; }
     $('tf').setAttribute('aria-pressed', String(t === 'f'));
     $('tk').setAttribute('aria-pressed', String(t === 'k'));
     $('tb').setAttribute('aria-pressed', String(t === 'b'));
+    $('te').setAttribute('aria-pressed', String(t === 'e'));
+    $('th').setAttribute('aria-pressed', String(t === 'h'));
+    cv.style.cursor = cursorFor(t);
   }
   $('tf').addEventListener('click', () => setTool('f'));
   $('tk').addEventListener('click', () => setTool('k'));
   $('tb').addEventListener('click', () => setTool('b'));
+  $('te').addEventListener('click', () => setTool('e'));
+  $('th').addEventListener('click', () => setTool('h'));
+  // In a room the water / wind / rain is shared: whoever calls it sets the moment T when everything older is washed away,
+  // and every player runs the same wave and uses the same T, so all the canvases end up identical.
+  const washDelay = () => (reduced ? 650 : place === 'meadow' ? RAIN_WASH : place === 'play' ? GUST : SURGE);
   waveBtn.addEventListener('click', () => {
     if (wave) return;
+    const T = Date.now() + washDelay();
+    startWave(T);
+    if (RM) { try { RM.nr.emit('wash', { pl: place, T }).catch(() => {}); } catch (e) { /* ignore */ } }
+  });
+  function startWave(T) {
     endAll();
-    wave = { t0: performance.now(), washed: false };
+    wave = { t0: performance.now(), washed: false, T };
     if (place === 'beach') S.beach.found = makeFound(performance.now());   // treasures ride in with the water
     if (place === 'play') { S.play.blown = makeBlown(performance.now()); S.play.windAt = 0; }   // leaves and twigs ride in with the wind
     audioInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume();
@@ -1949,7 +2284,7 @@ svg[hidden] { display: none !important; }
     waveBtn.disabled = true;
     note.textContent = PL[place].coming;
     note.hidden = false;
-  });
+  }
 
   function updatePeers() {
     if (RM) { $('peersTxt').textContent = 'ห้อง ' + RM.code + ' · ' + (RM.count || 1) + '/' + RM.cap + (RM.lk ? ' 🔒' : ''); return; }
@@ -1982,6 +2317,7 @@ svg[hidden] { display: none !important; }
     buildTex();
     cacheDirty = true;
     [chan(), room].forEach((ch) => { if (ch) { try { ch.presence({ pl: place, x: null, y: null }).catch(() => {}); } catch (e) { /* ignore */ } } });
+    pushView(true);
     updatePeers();
   }
   document.querySelectorAll('.place').forEach((b) => b.addEventListener('click', () => setPlace(b.dataset.k)));
@@ -2042,6 +2378,7 @@ svg[hidden] { display: none !important; }
     const p = clean(d.p);
     if (!p) return;
     const k = d.pl === 'play' ? 'play' : d.pl === 'meadow' ? 'meadow' : 'beach', st = src[k];
+    if (st.dead && st.dead.has(d.id)) return;   // rubbed out already: late pieces of it must not come back
     let s = st.strokes.get(d.id);
     if (!s) {
       const ts = Number(d.ts) || Date.now();
@@ -2095,6 +2432,7 @@ svg[hidden] { display: none !important; }
     endAll();
     if (wave) { wave = null; waveBtn.disabled = false; note.hidden = true; stopAmb(); }
     S.beach = states.beach; S.play = states.play; S.meadow = states.meadow;
+    cam.dx = 0; cam.dy = 0; cam.z = 1; camAnim = null; viewSent = '';
     hover = null; hint.hidden = S[place].hintGone; cacheDirty = true;
   }
   function startRoom(nr, code, cap, creator, ja, auto) {
@@ -2104,6 +2442,9 @@ svg[hidden] { display: none !important; }
     nr.presence(creator ? { ja, cap, pl: place, au: auto ? 1 : null } : { pl: place }).catch(() => {});
     RM.unsub.push(nr.on('seg', (m) => onSeg(m, 'room'), () => {}));
     RM.unsub.push(nr.on('chat', onChat, () => {}));
+    RM.unsub.push(nr.on('wash', onWash, () => {}));
+    RM.unsub.push(nr.on('erase', onErase, () => {}));
+    pushView(true);
     RM.unsub.push(nr.on('need', (m) => { if (RM && RM.nr === nr && RM.host && !m.isMe) sendSync(m.peer); }, () => {}));
     RM.unsub.push(nr.onPeers(roomPeersChanged, () => { if (RM && RM.nr === nr) { toast('หลุดจากห้องแล้ว'); leaveRoom(); } }));
     if (!creator) nr.emit('need', {}).catch(() => {});   // ask the host to replay what was drawn before I arrived
@@ -2140,7 +2481,7 @@ svg[hidden] { display: none !important; }
       if (me.presence.cap !== r.cap || mine !== JSON.stringify(r.lk)) r.nr.presence({ cap: r.cap, lk: r.lk }).catch(() => {});
     }
     advertise({ ir: r.code, rm: iAmHost ? r.code : null, rn: iAmHost ? mem.length : null, rc: iAmHost ? r.cap : null, rk: iAmHost && r.lk ? 1 : null, ra: iAmHost && hp.au ? 1 : null, pl: place });
-    updatePeers(); renderRoomUI(); lobbyScan(); renderStrip(); renderChatHead();
+    updatePeers(); renderRoomUI(); lobbyScan(); renderStrip(); renderChatHead(); renderFriends();
     if (arcadeRefresh) arcadeRefresh();
   }
   function sendSync(toPeer) {   // the host replays the strokes so far to one newcomer, gently (about 30 messages a second)
@@ -2233,7 +2574,7 @@ svg[hidden] { display: none !important; }
   }
   function renderRoomUI() {
     const ok = !!room, inr = !!RM;
-    updateModeBtn();
+    updateModeBtn(); renderFriends();
     $('rmHome').hidden = inr; $('rmRoom').hidden = !inr;
     $('rmNoRoom').hidden = ok;
     ['rmC2', 'rmC4', 'rmJoin', 'rmRand', 'rmIn'].forEach((id) => { $(id).disabled = !ok || busy; });
