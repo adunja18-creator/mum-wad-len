@@ -336,8 +336,6 @@ svg[hidden] { display: none !important; }
   </div>
 </header>
 <div class="zoomcol glass" role="group" aria-label="ซูม">
-  <button id="zin" type="button" aria-label="ขยาย">＋</button>
-  <button id="zout" type="button" aria-label="ย่อ">－</button>
   <button id="zhome" type="button" aria-label="กลับมาตรงกลาง">🏠</button>
 </div>
 
@@ -382,10 +380,6 @@ svg[hidden] { display: none !important; }
     <button class="tool" id="te" type="button" aria-pressed="false" aria-label="ยางลบ">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21h12"/><path d="M5.2 14.2 13.7 5.7a2 2 0 0 1 2.8 0l2.3 2.3a2 2 0 0 1 0 2.8L10.6 19H8l-2.8-2.8a2 2 0 0 1 0-2z"/><path d="M9.5 10l5 5"/></svg>
       <span class="lbl">ยางลบ</span>
-    </button>
-    <button class="tool" id="th" type="button" aria-pressed="false" aria-label="เลื่อนดู">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><path d="M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg>
-      <span class="lbl">เลื่อน</span>
     </button>
   </div>
   <button class="seabtn glass" id="gu" type="button">🌊 <span class="lbl">โหมด</span>ใต้ทะเล</button>
@@ -587,7 +581,7 @@ svg[hidden] { display: none !important; }
 
   const cache = document.createElement('canvas');
   const cctx = cache.getContext('2d');
-  let tex = document.createElement('canvas');
+  let tex = document.createElement('canvas'), texPat = null;
 
   function readTokens() {
     const cs = getComputedStyle(document.documentElement);
@@ -632,57 +626,77 @@ svg[hidden] { display: none !important; }
   }
 
   // ---- ground textures --------------------------------------------------------
+  const TILE = 900;   // the ground is one seamless square (in screen pixels at zoom 1) repeated over the whole drawing area, so it moves when you pan
+  function wrapDraw(w, h, x, y, e, fn) {   // draw something that crosses the edge of the tile on the other side too: no seam when it repeats
+    const xs = [x], ys = [y];
+    if (x < e) xs.push(x + w); else if (x > w - e) xs.push(x - w);
+    if (y < e) ys.push(y + h); else if (y > h - e) ys.push(y - h);
+    xs.forEach((X) => ys.forEach((Y) => fn(X, Y)));
+  }
   function grainLayer(c, w, h, r, base, dark, light, bigAlpha, step) {
     c.fillStyle = base; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) {
+    const np = Math.round(70 * w * h / (1e6 * dpr * dpr));
+    for (let i = 0; i < np; i++) {
       c.globalAlpha = bigAlpha;
       c.fillStyle = i % 2 ? dark : light;
-      c.beginPath(); c.arc(r() * w, r() * h, (40 + r() * 130) * dpr, 0, 6.2832); c.fill();
+      const x = r() * w, y = r() * h, rad = (40 + r() * 130) * dpr;
+      wrapDraw(w, h, x, y, rad, (X, Y) => { c.beginPath(); c.arc(X, Y, rad, 0, 6.2832); c.fill(); });
     }
     const n = Math.round(w * h / (step * dpr * dpr));
     for (let i = 0; i < n; i++) {
       c.globalAlpha = 0.14 + r() * 0.3;
       c.fillStyle = r() < 0.6 ? dark : light;
-      const s = (0.6 + r() * 1.1) * dpr;
-      c.fillRect(r() * w, r() * h, s, s);
+      const sz = (0.6 + r() * 1.1) * dpr, x = r() * w, y = r() * h;
+      wrapDraw(w, h, x, y, 2 * dpr, (X, Y) => c.fillRect(X, Y, sz, sz));
     }
     c.globalAlpha = 1;
   }
   function buildSand() {
     const c = tex.getContext('2d');
-    grainLayer(c, cv.width, cv.height, rng(7), T.sand, T.grain, T.glint, 0.035, 14);
+    grainLayer(c, tex.width, tex.height, rng(7), T.sand, T.grain, T.glint, 0.035, 14);
   }
   function buildSoil() {
-    const w = cv.width, h = cv.height, c = tex.getContext('2d'), r = rng(11);
+    const w = tex.width, h = tex.height, c = tex.getContext('2d'), r = rng(11);
     grainLayer(c, w, h, r, T.soil, T['soil-grain'], T['soil-glint'], 0.05, 11);
     for (let i = 0; i < Math.round(w * h / (900 * dpr * dpr)); i++) {   // small pebbles
       c.globalAlpha = 0.5 + r() * 0.3;
       c.fillStyle = r() < 0.5 ? T['soil-glint'] : T['soil-grain'];
-      c.beginPath(); c.ellipse(r() * w, r() * h, (1.4 + r() * 2.2) * dpr, (1 + r() * 1.5) * dpr, r() * 3, 0, 6.2832); c.fill();
+      const x = r() * w, y = r() * h, rx = (1.4 + r() * 2.2) * dpr, ry = (1 + r() * 1.5) * dpr, rot = r() * 3;
+      wrapDraw(w, h, x, y, 4 * dpr, (X, Y) => { c.beginPath(); c.ellipse(X, Y, rx, ry, rot, 0, 6.2832); c.fill(); });
     }
     c.globalAlpha = 1;
   }
   function buildMeadow() {   // short grass: soft patches, thousands of fine blades, a few tiny wildflowers
-    const w = cv.width, h = cv.height, c = tex.getContext('2d'), r = rng(23);
+    const w = tex.width, h = tex.height, c = tex.getContext('2d'), r = rng(23);
     grainLayer(c, w, h, r, T.meadow, T['meadow-grain'], T['meadow-glint'], 0.06, 12);
     c.lineCap = 'round';
     const n = Math.round(w * h / (260 * dpr * dpr));
     for (let i = 0; i < n; i++) {
       const x = r() * w, y = r() * h, hg = (5 + r() * 9) * dpr, lean = (r() - 0.5) * 5 * dpr;
       c.globalAlpha = 0.25 + r() * 0.35; c.strokeStyle = r() < 0.55 ? T['meadow-grain'] : T['meadow-glint']; c.lineWidth = (0.8 + r() * 0.9) * dpr;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + lean, y - hg); c.stroke();
+      wrapDraw(w, h, x, y, 16 * dpr, (X, Y) => { c.beginPath(); c.moveTo(X, Y); c.lineTo(X + lean, Y - hg); c.stroke(); });
     }
     const fl = ['#FFFFFF', '#FFE27A', '#F7B7D8'];
     for (let i = 0; i < Math.round(w * h / (9000 * dpr * dpr)); i++) {
       c.globalAlpha = 0.85; c.fillStyle = fl[Math.floor(r() * 3)];
-      c.beginPath(); c.arc(r() * w, r() * h, (1.2 + r() * 1.3) * dpr, 0, 6.2832); c.fill();
+      const x = r() * w, y = r() * h, rad = (1.2 + r() * 1.3) * dpr;
+      wrapDraw(w, h, x, y, 3 * dpr, (X, Y) => { c.beginPath(); c.arc(X, Y, rad, 0, 6.2832); c.fill(); });
     }
     c.globalAlpha = 1;
   }
   function buildTex() {
     tex = document.createElement('canvas');
-    tex.width = cv.width; tex.height = cv.height;
+    tex.width = tex.height = Math.round(TILE * dpr);
+    texPat = null;
     if (place === 'play') buildSoil(); else if (place === 'meadow') buildMeadow(); else buildSand();
+  }
+  function drawGround() {   // the ground follows the camera: it slides when you pan and grows when you zoom
+    if (!texPat) texPat = ctx.createPattern(tex, 'repeat');
+    setWorld(ctx);
+    if (texPat.setTransform && typeof DOMMatrix !== 'undefined') texPat.setTransform(new DOMMatrix().scale(1 / (dpr * scale)));
+    ctx.fillStyle = texPat;
+    const v = viewRect(6); ctx.fillRect(v[0], v[1], v[2] - v[0], v[3] - v[1]);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   function resize() {
@@ -1353,7 +1367,7 @@ svg[hidden] { display: none !important; }
     if (!RM || arcadeClose) return;
     const r = RM, nr = r.nr, cap = r.cap === 2 ? 2 : 4, DUR = 30000, EMO = { m: '🐹', g: '⭐', b: '💣' };
     const ov = document.createElement('div'); ov.className = 'arc'; ov.dataset.cap = String(cap);
-    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v5';
+    const ttl = document.createElement('div'); ttl.className = 'arcttl'; ttl.textContent = '🕹️ ห้อง ' + r.code + ' · v9';
     const timeEl = document.createElement('div'); timeEl.className = 'arctimer';
     const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'sndbtn glass arcx'; xb.textContent = '✕'; xb.setAttribute('aria-label', 'ออกจากเกม');
     const grid = document.createElement('div'); grid.className = 'arcgrid';
@@ -1561,11 +1575,12 @@ svg[hidden] { display: none !important; }
   // ---- building: sand blocks (beach) / soil blocks (playground), stackable into castles; only on this screen ---
   function addBlock(x, y, flat) {
     const st = S[place], list = st.builds || (st.builds = []);
-    if (flat) { const pile = { k: 'p', x, y, p: [x, y], seed: Math.floor(Math.random() * 1e6) }; list.push(pile); return pile; }   // dragging piles up one continuous heap
+    if (flat) { const pile = { k: 'p', id: newId(), ts: Date.now(), x, y, p: [x, y], seed: Math.floor(Math.random() * 1e6) }; list.push(pile); shareBuild(pile); return pile; }   // dragging piles up one continuous heap
     else {   // letting go builds a sandcastle; tapping the same spot again grows it (small, medium, large)
       let c = null;
       list.forEach((b) => { if (b.k === 'c' && Math.abs(b.x - x) < 34 && Math.abs(b.y - y) < 26) c = b; });
-      if (c) { if (c.s < 2) c.s++; } else list.push({ k: 'c', x, y, s: 0 });
+      if (c) { if (c.s < 2) c.s++; if (!c.id) { c.id = newId(); c.ts = Date.now(); } shareBuild(c); }
+      else { const nb = { k: 'c', id: newId(), ts: Date.now(), x, y, s: 0 }; list.push(nb); shareBuild(nb); }
     }
     if (list.length > 500) list.shift();
   }
@@ -1742,7 +1757,7 @@ svg[hidden] { display: none !important; }
   function draw(now, ext, flash, gust) {
     const st = S[place];
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-    ctx.drawImage(tex, 0, 0);
+    drawGround();
     if (st.wetPeak > 0) {
       const a = 0.42 * (1 - Math.min(1, (now - st.wetPeak) / DRY_TOTAL));
       if (a > 0.004) { ctx.globalAlpha = a; ctx.fillStyle = T[PL[place].wet]; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
@@ -1797,7 +1812,7 @@ svg[hidden] { display: none !important; }
         ctx.globalAlpha = 1;
       });
     }
-    drawDecor(now);
+    // (the corner props - castle, bucket, spade, flowers, mushroom, rake - are gone on purpose)
     drawSparks(now);
     setBase(ctx);   // from here on: effects that belong to the screen, not to the drawing area
     if (gust) drawDust(gust, now / 1000);
@@ -1984,7 +1999,7 @@ svg[hidden] { display: none !important; }
     const q = { z, cur: null, pending: [] }; P.set(e.pointerId, q);
     try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     audioInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume(); tapSound(tool === 'b' ? 'p' : tool);
-    if (tool === 'e') { q.erase = true; q.last = raw; hideHint(); const pend = { del: [], add: [] }; eraseDisc(raw[0], raw[1], ER(), pend); commitErase(pend); }
+    if (tool === 'e') { q.erase = true; q.last = raw; hideHint(); const pend = { del: [], add: [], bd: [] }; eraseDisc(raw[0], raw[1], ER(), pend); commitErase(pend); }
     else if (tool === 'b') { q.build = true; q.last = raw; q.start = raw; q.moved = false; hideHint(); }
     else withP(q, () => begin(raw[0], raw[1]));
     e.preventDefault();
@@ -2005,7 +2020,7 @@ svg[hidden] { display: none !important; }
       if (q.moved) {
         const ex = pt[0] - q.last[0], ey = pt[1] - q.last[1];
         if (ex * ex + ey * ey > 100) {
-          q.last = pt; q.pile.p.push(pt[0], pt[1]);
+          q.last = pt; q.pile.p.push(pt[0], pt[1]); shareBuild(q.pile);
           if (q.pile.p.length >= 600) q.pile = addBlock(pt[0], pt[1], true);
         }
       }
@@ -2024,7 +2039,7 @@ svg[hidden] { display: none !important; }
   function release(e) {
     GP.delete(e.pointerId);
     if (gest && (gest.type === 'pan' ? gest.id === e.pointerId : gest.ids.indexOf(e.pointerId) >= 0)) { gest = null; cv.style.cursor = cursorFor(tool); }
-    const q = P.get(e.pointerId); if (q) { if (q.build && !q.moved && e.type === 'pointerup') { addBlock(q.start[0], q.start[1]); tapSound('c'); } withP(q, end); P.delete(e.pointerId); if (!P.size) sandQuiet(); } }
+    const q = P.get(e.pointerId); if (q) { if (q.build && !q.moved && e.type === 'pointerup') { addBlock(q.start[0], q.start[1]); tapSound('c'); } withP(q, end); flushBuilds(); P.delete(e.pointerId); if (!P.size) sandQuiet(); } }
   cv.addEventListener('pointerup', release);
   cv.addEventListener('pointercancel', release);
   cv.addEventListener('pointerleave', () => { if (!P.size) hover = null; });
@@ -2100,8 +2115,6 @@ svg[hidden] { display: none !important; }
     const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, rel = relXY((a.x + b.x) / 2, (a.y + b.y) / 2);
     cam.z = gest.z0 * d / gest.d0; limitZoom(); setCenterFor(gest.w[0], gest.w[1], rel[0], rel[1]); clampCam(); applyCam();
   }
-  $('zin').addEventListener('click', () => zoomMid(1.3));
-  $('zout').addEventListener('click', () => zoomMid(1 / 1.3));
   $('zhome').addEventListener('click', () => flyTo(300, Hw / 2, 1));
 
   // ---- the eraser: rubs out the part of a line it touches; the rest of the line stays ----
@@ -2143,11 +2156,14 @@ svg[hidden] { display: none !important; }
         st.strokes.set(ns.id, ns); pend.add.push(ns);
       });
     });
-    if (st.builds && st.builds.length) {   // castles, heaps and emojis stay on this screen only, so they are rubbed out here only
+    if (st.builds && st.builds.length) {   // castles, heaps and flowers
       const before = st.builds.length;
       st.builds = st.builds.filter((b) => {
-        if (b.p) { for (let i = 0; i < b.p.length; i += 2) if (Math.hypot(b.p[i] - cx, b.p[i + 1] - cy) < r + 12) return false; return true; }
-        return Math.hypot(b.x - cx, b.y - 6 - cy) >= r + 18;
+        let hit = false;
+        if (b.p) { for (let i = 0; i < b.p.length; i += 2) if (Math.hypot(b.p[i] - cx, b.p[i + 1] - cy) < r + 12) { hit = true; break; } }
+        else hit = Math.hypot(b.x - cx, b.y - 6 - cy) < r + 18;
+        if (hit && b.id) { (st.deadB || (st.deadB = new Set())).add(b.id); pend.bd.push(b.id); }
+        return !hit;
       });
       if (st.builds.length !== before) cacheDirty = true;
     }
@@ -2157,11 +2173,12 @@ svg[hidden] { display: none !important; }
     for (let i = 0; i < s.p.length; i += 160) { try { ch.emit('seg', { id: s.id, t: s.t, ts: s.ts, pl: s.pl, p: s.p.slice(i, i + 160) }).catch(() => {}); } catch (e) { /* ignore */ } }
   }
   function commitErase(pend) {
-    if (!pend.del.length && !pend.add.length) return;
+    if (!pend.del.length && !pend.add.length && !pend.bd.length) return;
     cacheDirty = true;
     const ch = chan();
     if (ch) {
       for (let i = 0; i < pend.del.length; i += 40) { try { ch.emit('erase', { pl: place, del: pend.del.slice(i, i + 40) }).catch(() => {}); } catch (e) { /* ignore */ } }
+      for (let i = 0; i < pend.bd.length; i += 40) { try { ch.emit('erase', { pl: place, bd: pend.bd.slice(i, i + 40) }).catch(() => {}); } catch (e) { /* ignore */ } }
       pend.add.forEach(sendWhole);
     }
     if (db && !RM) {
@@ -2173,7 +2190,7 @@ svg[hidden] { display: none !important; }
     }
   }
   function eraseMove(q, e) {
-    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [], r = ER(), pend = { del: [], add: [] };
+    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [], r = ER(), pend = { del: [], add: [], bd: [] };
     (list.length ? list : [e]).forEach((ev) => {
       const pt = toWorld(ev), dx = pt[0] - q.last[0], dy = pt[1] - q.last[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (r * 0.6)));
       for (let i = 1; i <= n; i++) eraseDisc(q.last[0] + dx * i / n, q.last[1] + dy * i / n, r, pend);
@@ -2183,13 +2200,48 @@ svg[hidden] { display: none !important; }
   }
   function onErase(m) {   // a friend rubbed out some lines
     const d = m.data;
-    if (m.isMe || !RM || !d || !Array.isArray(d.del)) return;
-    const k = d.pl === 'play' ? 'play' : d.pl === 'meadow' ? 'meadow' : 'beach', st = RM.st[k];
-    d.del.slice(0, 60).forEach((id) => {
-      if (typeof id !== 'string' || !/^[a-z0-9]{6,40}$/.test(id)) return;
+    if (m.isMe || !RM || !d) return;
+    const k = d.pl === 'play' ? 'play' : d.pl === 'meadow' ? 'meadow' : 'beach', st = RM.st[k], ok = (id) => typeof id === 'string' && /^[a-z0-9]{6,40}$/.test(id);
+    (Array.isArray(d.del) ? d.del : []).slice(0, 60).forEach((id) => {
+      if (!ok(id)) return;
       (st.dead || (st.dead = new Set())).add(id);
       if (st.strokes.delete(id) && k === place) cacheDirty = true;
     });
+    (Array.isArray(d.bd) ? d.bd : []).slice(0, 60).forEach((id) => {
+      if (!ok(id)) return;
+      (st.deadB || (st.deadB = new Set())).add(id);
+      if (st.builds) st.builds = st.builds.filter((b) => b.id !== id);
+    });
+  }
+  // ---- castles, heaps and flowers: shared with the room (a few times a second while you drag a heap) ----
+  const dirtyB = new Map(); let flushBT = 0;
+  function snapB(b) { const o = { k: b.k, id: b.id, ts: b.ts, x: b.x, y: b.y }; if (b.s != null) o.s = b.s; if (b.p) o.p = b.p; if (b.seed != null) o.seed = b.seed; return o; }
+  function shareBuild(b) {
+    if (!RM || !b.id) return;
+    dirtyB.set(b.id, { b, pl: place });
+    if (!flushBT) flushBT = setTimeout(flushBuilds, 120);
+  }
+  function flushBuilds() {
+    clearTimeout(flushBT); flushBT = 0;
+    const ch = chan();
+    if (ch) dirtyB.forEach((v) => { try { ch.emit('bld', { pl: v.pl, b: snapB(v.b) }).catch(() => {}); } catch (e) { /* ignore */ } });
+    dirtyB.clear();
+  }
+  function onBld(m) {   // a friend built or grew something
+    const d = m.data, b = d && d.b;
+    if (m.isMe || !RM || !b || typeof b.id !== 'string' || !/^[a-z0-9]{6,40}$/.test(b.id)) return;
+    if (d.to) { const me = myPeerInfo(); if (!me || me.peer !== d.to) return; }   // a catch-up replay for one newcomer
+    const k = d.pl === 'play' ? 'play' : d.pl === 'meadow' ? 'meadow' : 'beach', st = RM.st[k];
+    if (st.deadB && st.deadB.has(b.id)) return;
+    const ts = Number(b.ts) || Date.now(), x = Number(b.x), y = Number(b.y);
+    if (ts <= st.washedAt || !isFinite(x) || !isFinite(y)) return;
+    let o;
+    if (b.k === 'p') { const p = clean(b.p); if (!p || p.length < 2) return; o = { k: 'p', id: b.id, ts, x, y, p, seed: Math.floor(Number(b.seed)) || 0 }; }
+    else if (b.k === 'c') o = { k: 'c', id: b.id, ts, x, y, s: Math.max(0, Math.min(2, Math.floor(Number(b.s)) || 0)) };
+    else return;
+    const list = st.builds || (st.builds = []), i = list.findIndex((q) => q.id === b.id);
+    if (i >= 0) list[i] = o; else { list.push(o); if (list.length > 500) list.shift(); }
+    st.hintGone = true;
   }
 
   // ---- finding friends: where each friend is looking, shown as a little profile picture at the top right ----
@@ -2257,14 +2309,12 @@ svg[hidden] { display: none !important; }
     $('tk').setAttribute('aria-pressed', String(t === 'k'));
     $('tb').setAttribute('aria-pressed', String(t === 'b'));
     $('te').setAttribute('aria-pressed', String(t === 'e'));
-    $('th').setAttribute('aria-pressed', String(t === 'h'));
     cv.style.cursor = cursorFor(t);
   }
   $('tf').addEventListener('click', () => setTool('f'));
   $('tk').addEventListener('click', () => setTool('k'));
   $('tb').addEventListener('click', () => setTool('b'));
   $('te').addEventListener('click', () => setTool('e'));
-  $('th').addEventListener('click', () => setTool('h'));
   // In a room the water / wind / rain is shared: whoever calls it sets the moment T when everything older is washed away,
   // and every player runs the same wave and uses the same T, so all the canvases end up identical.
   const washDelay = () => (reduced ? 650 : place === 'meadow' ? RAIN_WASH : place === 'play' ? GUST : SURGE);
@@ -2444,6 +2494,7 @@ svg[hidden] { display: none !important; }
     RM.unsub.push(nr.on('chat', onChat, () => {}));
     RM.unsub.push(nr.on('wash', onWash, () => {}));
     RM.unsub.push(nr.on('erase', onErase, () => {}));
+    RM.unsub.push(nr.on('bld', onBld, () => {}));
     pushView(true);
     RM.unsub.push(nr.on('need', (m) => { if (RM && RM.nr === nr && RM.host && !m.isMe) sendSync(m.peer); }, () => {}));
     RM.unsub.push(nr.onPeers(roomPeersChanged, () => { if (RM && RM.nr === nr) { toast('หลุดจากห้องแล้ว'); leaveRoom(); } }));
@@ -2486,13 +2537,16 @@ svg[hidden] { display: none !important; }
   }
   function sendSync(toPeer) {   // the host replays the strokes so far to one newcomer, gently (about 30 messages a second)
     const q = [];
-    ['beach', 'play', 'meadow'].forEach((k) => RM.st[k].strokes.forEach((s) => {
-      for (let i = 0; i < s.p.length && q.length < 700; i += 160) q.push({ id: s.id, t: s.t, ts: s.ts, pl: k, p: s.p.slice(i, i + 160), to: toPeer });
-    }));
+    ['beach', 'play', 'meadow'].forEach((k) => {
+      RM.st[k].strokes.forEach((s) => {
+        for (let i = 0; i < s.p.length && q.length < 700; i += 160) q.push(['seg', { id: s.id, t: s.t, ts: s.ts, pl: k, p: s.p.slice(i, i + 160), to: toPeer }]);
+      });
+      (RM.st[k].builds || []).forEach((b) => { if (b.id && q.length < 900) q.push(['bld', { pl: k, b: snapB(b), to: toPeer }]); });   // castles, heaps and flowers too
+    });
     const nr = RM.nr; let i = 0;
     (function tick() {
       if (!RM || RM.nr !== nr || i >= q.length) return;
-      q.slice(i, i + 6).forEach((d) => nr.emit('seg', d).catch(() => {}));
+      q.slice(i, i + 6).forEach((it) => nr.emit(it[0], it[1]).catch(() => {}));
       i += 6; setTimeout(tick, 200);
     })();
   }
